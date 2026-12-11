@@ -56,6 +56,11 @@ const EMPTY_SET: Set<never> = new Set();
  * Provides some abstraction from the dh.Table and dh.TreeTable classes, so we can treat them somewhat the same.
  * Note that it still uses dh.Column, dh.FilterCondition, dh.Sort, etc., still. Theoretically should abstract
  * those out as well, so there's no dependency on IrisAPI at all, but it's a lot of work for no real gain at this time.
+ *
+ * Config setters (`filter`, `sort`, `customColumns`, `formatColumns`, `rollupConfig`, `totalsConfig`,
+ * `selectDistinctColumns`, and `partitionConfig` on partitioned models) MUST be idempotent: setting a value
+ * equal to the one currently applied is a no-op that makes no API request and fires no events. Callers such as
+ * IrisGrid rely on this to push config without first checking whether it changed.
  */
 abstract class IrisGridModel<
     TEventMap extends Record<string, Event<string>> = Record<
@@ -279,6 +284,8 @@ abstract class IrisGridModel<
   abstract get filter(): readonly DhType.FilterCondition[];
 
   /**
+   * Must be idempotent: an equal filter list (compared with
+   * `TableUtils.isFilterListEqual`) is a no-op.
    * @param filter The filters to set
    */
   abstract set filter(filter: readonly DhType.FilterCondition[]);
@@ -322,6 +329,8 @@ abstract class IrisGridModel<
   abstract get sort(): readonly SortDescriptor[];
 
   /**
+   * Must be idempotent: an equal sort list (compared with
+   * `TableUtils.isSortListEqual`) is a no-op.
    * @param sort The sorts to use on this model
    */
   abstract set sort(sort: readonly SortDescriptor[]);
@@ -333,6 +342,8 @@ abstract class IrisGridModel<
   abstract get customColumns(): readonly ColumnName[];
 
   /**
+   * Must be idempotent: an equal list (compared with
+   * `TableUtils.isCustomColumnListEqual`) is a no-op.
    * @param customColumns The custom columns to use
    */
   abstract set customColumns(customColumns: readonly ColumnName[]);
@@ -343,6 +354,8 @@ abstract class IrisGridModel<
   abstract get formatColumns(): readonly DhType.CustomColumn[];
 
   /**
+   * Must be idempotent: an equal list (compared with
+   * `TableUtils.isCustomColumnListEqual`) is a no-op.
    * @param formatColumns The format columns to use
    */
   abstract set formatColumns(formatColumns: readonly DhType.CustomColumn[]);
@@ -357,6 +370,10 @@ abstract class IrisGridModel<
    */
   abstract get rollupConfig(): DhType.RollupConfig | null;
 
+  /**
+   * Must be idempotent: an equal config is a no-op.
+   * @param rollupConfig The rollup config to apply, or null to remove the rollup
+   */
   abstract set rollupConfig(rollupConfig: DhType.RollupConfig | null);
 
   /**
@@ -364,6 +381,10 @@ abstract class IrisGridModel<
    */
   abstract get totalsConfig(): UITotalsTableConfig | null;
 
+  /**
+   * Must be idempotent: an equal config is a no-op.
+   * @param totalsConfig The totals config to apply, or null to remove totals
+   */
   abstract set totalsConfig(totalsConfig: UITotalsTableConfig | null);
 
   /**
@@ -541,7 +562,8 @@ abstract class IrisGridModel<
   abstract get selectDistinctColumns(): readonly ColumnName[];
 
   /**
-   * Set the columns with select distinct enabled
+   * Set the columns with select distinct enabled.
+   * Must be idempotent: an equal list of names is a no-op.
    * @param names The array of column names to enable select distinct on
    */
   abstract set selectDistinctColumns(names: readonly ColumnName[]);

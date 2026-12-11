@@ -205,12 +205,15 @@ describe('IrisGridTableModel custom columns', () => {
     }
 
     it('keeps the subscription and viewport updates working', () => {
-      const { model, table, a } = setup();
+      const { model, table, subscription, a } = setup();
+      subscription.setViewport.mockClear();
       model[prop] = [...initial] as never;
       jest.runOnlyPendingTimers();
       model.setViewport(0, 6, [a]);
       jest.runOnlyPendingTimers();
-      expect(table.setViewport).toHaveBeenCalled();
+      expect(subscription.close).not.toHaveBeenCalled();
+      expect(table.setViewport).not.toHaveBeenCalled();
+      expect(subscription.setViewport).toHaveBeenCalled();
     });
 
     it('preserves a genuinely pending request', () => {
@@ -302,4 +305,60 @@ describe('IrisGridTableModel custom columns', () => {
     expect(model.valueForCell(2, 0)).toBe(1.5);
     expect(model.textForCell(2, 0)).toBe('1.5000');
   });
+});
+
+describe('IrisGridTableModel idempotent setters', () => {
+  const makeCondition = (text: string) =>
+    ({ toString: () => text }) as DhType.FilterCondition;
+
+  function makeModel(initialFilter: DhType.FilterCondition[] = []) {
+    const table = irisGridTestUtils.makeTable();
+    (table as { filter: DhType.FilterCondition[] }).filter = initialFilter;
+    const model = new IrisGridTableModel(dh, table, new Formatter(dh));
+    const applyFilter = jest.spyOn(table, 'applyFilter');
+    const applyCustomColumns = jest
+      .spyOn(table, 'applyCustomColumns')
+      .mockReturnValue([]);
+    return { model, applyFilter, applyCustomColumns };
+  }
+
+  it('compares the filter against the user filters, not the initial filters', () => {
+    const initial = makeCondition('Initial');
+    const { model, applyFilter } = makeModel([initial]);
+
+    model.filter = [];
+    expect(applyFilter).not.toHaveBeenCalled();
+
+    const userFilter = makeCondition('A > 1');
+    model.filter = [userFilter];
+    model.filter = [makeCondition('A > 1')];
+    expect(applyFilter).toHaveBeenCalledTimes(1);
+    expect(applyFilter).toHaveBeenCalledWith([initial, userFilter]);
+    expect(model.filter).toEqual([userFilter]);
+
+    model.filter = [];
+    expect(applyFilter).toHaveBeenCalledTimes(2);
+    expect(applyFilter).toHaveBeenLastCalledWith([initial]);
+  });
+
+  it.each([
+    ['customColumns', ['C=A*2'], ['C=A*3']],
+    ['formatColumns', [{ toString: () => 'F' }], [{ toString: () => 'G' }]],
+  ] as const)(
+    'applies %s only when they differ from the applied list',
+    (prop, initial, changed) => {
+      const { model, applyCustomColumns } = makeModel();
+      const target = model as never as Record<string, unknown>;
+
+      target[prop] = [];
+      expect(applyCustomColumns).not.toHaveBeenCalled();
+
+      target[prop] = [...initial];
+      target[prop] = [...initial];
+      expect(applyCustomColumns).toHaveBeenCalledTimes(1);
+
+      target[prop] = [...changed];
+      expect(applyCustomColumns).toHaveBeenCalledTimes(2);
+    }
+  );
 });

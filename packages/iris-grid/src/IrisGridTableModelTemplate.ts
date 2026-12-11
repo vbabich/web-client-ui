@@ -167,6 +167,15 @@ class IrisGridTableModelTemplate<
    */
   private isOperationPending: boolean;
 
+  /**
+   * The filter and sort last passed to the setters. The table getters are not
+   * guaranteed to reflect a just-applied value for every table type, so the
+   * setters compare against these to stay idempotent.
+   */
+  private appliedFilter: readonly DhType.FilterCondition[];
+
+  private appliedSort: readonly SortDescriptor[];
+
   formattedStringData: (string | null)[][];
 
   private pendingStringData: (string | null)[][];
@@ -236,6 +245,8 @@ class IrisGridTableModelTemplate<
     this.viewport = null;
     this.viewportData = null;
     this.isOperationPending = false;
+    this.appliedFilter = table.filter ?? [];
+    this.appliedSort = table.sort ?? [];
     this.formattedStringData = [];
     this.pendingStringData = [];
     this.isSaveInProgress = false;
@@ -1403,8 +1414,13 @@ class IrisGridTableModelTemplate<
   }
 
   set filter(filter: DhType.FilterCondition[]) {
+    if (TableUtils.isFilterListEqual(filter, this.appliedFilter)) {
+      log.debug2('Ignore same filter', filter);
+      return;
+    }
     this.closeSubscription();
     this.table.applyFilter(filter);
+    this.appliedFilter = filter;
     this.applyViewport();
   }
 
@@ -1448,8 +1464,13 @@ class IrisGridTableModelTemplate<
   }
 
   set sort(sort: readonly SortDescriptor[]) {
+    if (TableUtils.isSortListEqual(sort, this.appliedSort)) {
+      log.debug2('Ignore same sort', sort);
+      return;
+    }
     this.closeSubscription();
     this.table.applySort(this.irisGridUtils.hydrateDhSort(this.columns, sort));
+    this.appliedSort = sort;
     this.applyViewport();
   }
 

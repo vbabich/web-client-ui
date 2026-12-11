@@ -841,6 +841,77 @@ describe('makeSearchTextFilter', () => {
   });
 });
 
+describe('list equality', () => {
+  const makeCondition = (text: string) =>
+    ({ toString: () => text }) as FilterCondition;
+  const makeSort = (
+    name: string,
+    direction = TableUtils.sortDirection.ascending,
+    isAbs = false
+  ): SortDescriptor => ({ column: { name, type: 'int' }, direction, isAbs });
+
+  describe('isFilterListEqual', () => {
+    it.each([
+      [[], [], true],
+      [['A > 1'], ['A > 1'], true],
+      [['A > 1', 'B < 2'], ['A > 1', 'B < 2'], true],
+      [['A > 1'], ['A > 2'], false],
+      [['A > 1'], [], false],
+      [['A > 1', 'B < 2'], ['B < 2', 'A > 1'], false],
+    ])('%j vs %j -> %s', (a, b, expected) => {
+      expect(
+        TableUtils.isFilterListEqual(a.map(makeCondition), b.map(makeCondition))
+      ).toBe(expected);
+    });
+  });
+
+  describe('isSortListEqual', () => {
+    const { ascending, descending } = TableUtils.sortDirection;
+    it.each([
+      ['equal', [makeSort('A')], [makeSort('A')], true],
+      ['empty', [], [], true],
+      ['column', [makeSort('A')], [makeSort('B')], false],
+      [
+        'direction',
+        [makeSort('A', ascending)],
+        [makeSort('A', descending)],
+        false,
+      ],
+      ['abs', [makeSort('A', ascending, true)], [makeSort('A')], false],
+      ['length', [makeSort('A')], [makeSort('A'), makeSort('B')], false],
+      [
+        'order',
+        [makeSort('A'), makeSort('B')],
+        [makeSort('B'), makeSort('A')],
+        false,
+      ],
+    ])('%s', (_, a, b, expected) => {
+      expect(TableUtils.isSortListEqual(a, b)).toBe(expected);
+    });
+  });
+
+  describe('isCustomColumnListEqual', () => {
+    it('compares strings and custom column objects by their string form', () => {
+      const formatColumn = (text: string) =>
+        ({ toString: () => text }) as CustomColumn;
+      expect(TableUtils.isCustomColumnListEqual(['A=1'], ['A=1'])).toBe(true);
+      expect(TableUtils.isCustomColumnListEqual(['A=1'], ['A=2'])).toBe(false);
+      expect(
+        TableUtils.isCustomColumnListEqual(
+          [formatColumn('F')],
+          [formatColumn('F')]
+        )
+      ).toBe(true);
+      expect(
+        TableUtils.isCustomColumnListEqual(
+          [formatColumn('F')],
+          [formatColumn('G')]
+        )
+      ).toBe(false);
+    });
+  });
+});
+
 describe('toggleSortForColumn', () => {
   it('toggles sort properly', () => {
     const columns = makeColumns();

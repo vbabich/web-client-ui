@@ -193,6 +193,71 @@ export class TableUtils {
     return null;
   }
 
+  /**
+   * Order-sensitive structural equality for filter lists. Two conditions are
+   * equal when their `toString()` representations match.
+   * @param a The first filter list
+   * @param b The second filter list
+   * @returns True if both lists apply the same conditions in the same order
+   */
+  static isFilterListEqual(
+    a: readonly DhType.FilterCondition[],
+    b: readonly DhType.FilterCondition[]
+  ): boolean {
+    return TableUtils.isStringFormListEqual(a, b);
+  }
+
+  /**
+   * Order-sensitive equality for sort lists, comparing column name, direction and abs.
+   * @param a The first sort list
+   * @param b The second sort list
+   * @returns True if both lists sort the same columns the same way in the same order
+   */
+  static isSortListEqual(
+    a: readonly SortDescriptor[],
+    b: readonly SortDescriptor[]
+  ): boolean {
+    if (a === b) {
+      return true;
+    }
+    return (
+      a.length === b.length &&
+      a.every(
+        (sort, i) =>
+          sort.column?.name === b[i].column?.name &&
+          sort.direction === b[i].direction &&
+          sort.isAbs === b[i].isAbs
+      )
+    );
+  }
+
+  /**
+   * Order-sensitive equality for custom column lists. Columns may be expression
+   * strings or `dh.CustomColumn` objects and are compared by their string form.
+   * @param a The first custom column list
+   * @param b The second custom column list
+   * @returns True if both lists define the same columns in the same order
+   */
+  static isCustomColumnListEqual(
+    a: readonly (string | DhType.CustomColumn)[],
+    b: readonly (string | DhType.CustomColumn)[]
+  ): boolean {
+    return TableUtils.isStringFormListEqual(a, b);
+  }
+
+  private static isStringFormListEqual(
+    a: readonly unknown[],
+    b: readonly unknown[]
+  ): boolean {
+    if (a === b) {
+      return true;
+    }
+    return (
+      a.length === b.length &&
+      a.every((item, i) => String(item) === String(b[i]))
+    );
+  }
+
   static getFilterText(filter?: DhType.FilterCondition | null): string | null {
     if (filter) {
       return filter.toString();

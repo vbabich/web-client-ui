@@ -537,3 +537,43 @@ describe('handleCustomColumnsChanged', () => {
     ).toEqual([{ name: 'Group', children: ['name_2'], childIndexes: [1] }]);
   });
 });
+
+describe('idempotent setters', () => {
+  const makeCondition = (text: string) =>
+    ({ toString: () => text }) as DhType.FilterCondition;
+  const makeSort = (name: string, direction = 'ASC') => ({
+    column: { name, type: 'int' },
+    direction,
+    isAbs: false,
+  });
+
+  it('applies a filter only when it differs from the applied filter', () => {
+    const model = makeModel();
+    const applyFilter = jest.spyOn(model.table, 'applyFilter');
+
+    model.filter = [];
+    expect(applyFilter).not.toHaveBeenCalled();
+
+    model.filter = [makeCondition('A > 1')];
+    model.filter = [makeCondition('A > 1')];
+    expect(applyFilter).toHaveBeenCalledTimes(1);
+
+    model.filter = [makeCondition('A > 2')];
+    expect(applyFilter).toHaveBeenCalledTimes(2);
+  });
+
+  it('applies a sort only when it differs from the applied sort', () => {
+    const model = makeModel();
+    const applySort = jest.spyOn(model.table, 'applySort');
+
+    model.sort = [];
+    expect(applySort).not.toHaveBeenCalled();
+
+    model.sort = [makeSort('0')];
+    model.sort = [makeSort('0')];
+    expect(applySort).toHaveBeenCalledTimes(1);
+
+    model.sort = [makeSort('0', 'DESC')];
+    expect(applySort).toHaveBeenCalledTimes(2);
+  });
+});

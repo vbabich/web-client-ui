@@ -3,7 +3,7 @@ import memoize from 'memoize-one';
 import { GridRange, type ModelIndex } from '@deephaven/grid';
 import type { dh as DhType } from '@deephaven/jsapi-types';
 import Log from '@deephaven/log';
-import { Formatter } from '@deephaven/jsapi-utils';
+import { Formatter, TableUtils } from '@deephaven/jsapi-utils';
 import {
   EventShimCustomEvent,
   PromiseUtils,
@@ -36,6 +36,9 @@ class IrisGridTableModel
   formatColumnList: DhType.CustomColumn[];
 
   initialFilters: DhType.FilterCondition[] = [];
+
+  /** The user filters, applied to the table after `initialFilters` */
+  private filterList: DhType.FilterCondition[] = [];
 
   // The initial value for table.isUncoalesced on the source table before any transformations (e.g. filter, select)
   wasUncoalesced: boolean;
@@ -165,12 +168,9 @@ class IrisGridTableModel
       this.customColumnList,
       customColumns === this.customColumnList
     );
-    if (this.customColumnList.length === 0 && customColumns.length === 0) {
-      log.debug('Ignore empty initial customColumns');
-      this.customColumnList = customColumns;
-      return;
-    }
-    if (this.customColumnList === customColumns) {
+    if (
+      TableUtils.isCustomColumnListEqual(this.customColumnList, customColumns)
+    ) {
       log.debug('Ignore same customColumns');
       return;
     }
@@ -189,12 +189,9 @@ class IrisGridTableModel
       this.formatColumnList,
       formatColumns === this.formatColumnList
     );
-    if (this.formatColumnList.length === 0 && formatColumns.length === 0) {
-      log.debug('Ignore empty initial formatColumns');
-      this.formatColumnList = formatColumns;
-      return;
-    }
-    if (this.formatColumnList === formatColumns) {
+    if (
+      TableUtils.isCustomColumnListEqual(this.formatColumnList, formatColumns)
+    ) {
       log.debug('Ignore same formatColumns');
       return;
     }
@@ -266,9 +263,18 @@ class IrisGridTableModel
     return t;
   }
 
+  get filter(): DhType.FilterCondition[] {
+    return this.filterList;
+  }
+
   set filter(filter: DhType.FilterCondition[]) {
+    if (TableUtils.isFilterListEqual(filter, this.filterList)) {
+      log.debug2('Ignore same filter', filter);
+      return;
+    }
     this.closeSubscription();
     this.table.applyFilter([...this.initialFilters, ...filter]);
+    this.filterList = filter;
     this.applyViewport();
   }
 

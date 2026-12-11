@@ -66,6 +66,6 @@ export interface PartitionedGridModel extends PartitionedGridModelProvider {
   /** Retrieve the currently set partition config */
   get partitionConfig(): PartitionConfig | null;
 
-  /** Set the partition config */
+  /** Set the partition config. Must be idempotent: an equal config is a no-op. */
   set partitionConfig(partitionConfig: PartitionConfig | null);
 }
